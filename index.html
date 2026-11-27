@@ -3,11 +3,684 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Project Atlas</title>
+<title>Project Atlas | Annotated Field Logbook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --sheet-blue: #132c47;
+    --sheet-blue-deep: #0d1f33;
+    --sheet-line: #8cb5d1;
+    --sheet-line-faint: rgba(140, 181, 209, 0.16);
+    --ink-main: #e9f2f8;
+    --ink-soft: #c8d8e4;
+    --ink-muted: #a2bdd0;
+    --accent-rust: #d5854c;
+    --accent-rust-soft: #f2dbbc;
+    --card-kraft: #d9cbad;
+    --card-cream: #f5ead4;
+    --card-ink: #1f1b17;
+    --border-strong: rgba(233, 242, 248, 0.45);
+    --border-soft: rgba(233, 242, 248, 0.24);
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent-rust) rgba(19, 44, 71, 0.92);
+  }
+
+  ::selection {
+    background: var(--accent-rust);
+    color: var(--sheet-blue-deep);
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: rgba(19, 44, 71, 0.92);
+    border: 1px solid var(--border-soft);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--accent-rust);
+    border: 2px solid rgba(19, 44, 71, 0.92);
+    border-radius: 0;
+  }
+
+  body {
+    margin: 0;
+    font-family: "IBM Plex Sans", Arial, sans-serif;
+    color: var(--ink-main);
+    background-color: var(--sheet-blue-deep);
+    background-image:
+      linear-gradient(var(--sheet-line-faint) 1px, transparent 1px),
+      linear-gradient(90deg, var(--sheet-line-faint) 1px, transparent 1px);
+    background-size: 30px 30px;
+    line-height: 1.55;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    * {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+
+  a {
+    color: inherit;
+    text-decoration-thickness: 2px;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  .plate:focus-visible {
+    outline: 3px solid var(--accent-rust);
+    outline-offset: 4px;
+  }
+
+  .mono {
+    font-family: "IBM Plex Mono", Consolas, monospace;
+  }
+
+  .page-wrap {
+    width: min(1220px, 100%);
+    margin: 0 auto;
+    padding: 0 1.25rem;
+  }
+
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    border-bottom: 1px solid var(--border-strong);
+    background: rgba(13, 31, 51, 0.94);
+    backdrop-filter: blur(2px);
+  }
+
+  .nav-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.95rem 0;
+  }
+
+  .mark {
+    text-decoration: none;
+    letter-spacing: 0.06em;
+    font-size: 0.92rem;
+    font-weight: 700;
+  }
+
+  .mark span {
+    color: var(--accent-rust);
+  }
+
+  .site-nav {
+    display: flex;
+    gap: 1.3rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .site-nav a {
+    text-decoration: none;
+    color: var(--ink-soft);
+  }
+
+  .site-nav a:hover {
+    color: var(--ink-main);
+  }
+
+  .site-nav a:active {
+    color: var(--accent-rust-soft);
+  }
+
+  .sheet {
+    border: 1px solid var(--border-strong);
+    padding: clamp(1.15rem, 3vw, 2rem);
+    position: relative;
+    margin-top: 1.4rem;
+    background: rgba(19, 44, 71, 0.88);
+  }
+
+  .hero-grid {
+    display: grid;
+    grid-template-columns: 1.18fr 0.82fr;
+    gap: 1.25rem;
+    align-items: start;
+  }
+
+  h1 {
+    margin: 0 0 0.9rem;
+    font-size: clamp(2rem, 5.5vw, 3.3rem);
+    line-height: 1.07;
+    letter-spacing: -0.01em;
+  }
+
+  .lede {
+    margin: 0 0 1.1rem;
+    max-width: 58ch;
+    color: var(--ink-soft);
+    font-size: 1.03rem;
+  }
+
+  .metric-list {
+    margin: 1.25rem 0 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--border-soft);
+  }
+
+  .metric-list li {
+    display: grid;
+    grid-template-columns: 13ch 1fr;
+    gap: 0.75rem;
+    padding: 0.58rem 0;
+    border-bottom: 1px solid var(--border-soft);
+    font-size: 0.83rem;
+    letter-spacing: 0.02em;
+  }
+
+  .metric-list strong {
+    color: var(--ink-muted);
+    font-weight: 500;
+  }
+
+  .metric-list,
+  .log-id,
+  .title-block {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hero-plates {
+    display: grid;
+    gap: 0.9rem;
+  }
+
+  .plate {
+    border: 1px solid rgba(18, 35, 56, 0.6);
+    background: var(--card-cream);
+    color: var(--card-ink);
+    padding: 0.7rem;
+    box-shadow: 0 8px 18px rgba(6, 15, 24, 0.28);
+    transition:
+      transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .plate:hover,
+  .plate:focus-visible {
+    transform: translateY(-2px);
+    border-color: #8e7758;
+    box-shadow: 0 12px 24px rgba(6, 15, 24, 0.32);
+  }
+
+  .plate:active {
+    transform: translateY(0);
+    box-shadow: 0 8px 18px rgba(6, 15, 24, 0.28);
+  }
+
+  .plate img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid #967f61;
+    background: #fefefe;
+  }
+
+  .plate figcaption {
+    margin-top: 0.52rem;
+    font-size: 0.74rem;
+    line-height: 1.4;
+    letter-spacing: 0.05em;
+    color: #443729;
+  }
+
+  .plate-emblem {
+    display: grid;
+    grid-template-columns: minmax(120px, 34%) 1fr;
+    gap: 0.8rem;
+    align-items: center;
+    background: var(--card-kraft);
+  }
+
+  .plate-emblem img {
+    border-radius: 0;
+  }
+
+  .plate-emblem p {
+    margin: 0;
+    font-size: 0.86rem;
+    line-height: 1.5;
+  }
+
+  .section-head {
+    margin: 0 0 1rem;
+    color: var(--accent-rust);
+    font-size: 0.82rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .drawings-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: 1.24fr 0.76fr;
+    align-items: start;
+  }
+
+  .subgallery {
+    display: grid;
+    gap: 0.9rem;
+  }
+
+  .subgallery-two {
+    display: grid;
+    gap: 0.9rem;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .caption-note {
+    margin: 0.65rem 0 0;
+    color: var(--ink-soft);
+    max-width: 66ch;
+    font-size: 0.96rem;
+  }
+
+  .systems-grid {
+    display: grid;
+    gap: 0.9rem;
+    grid-template-columns: 1fr 1fr 0.9fr;
+  }
+
+  .logbook-sheet {
+    background: rgba(19, 44, 71, 0.9);
+  }
+
+  .log-rows {
+    display: grid;
+    gap: 0.7rem;
+  }
+
+  .log-entry {
+    display: grid;
+    grid-template-columns: 90px 1fr;
+    gap: 1rem;
+    border: 1px solid rgba(132, 164, 191, 0.4);
+    background: rgba(14, 36, 58, 0.7);
+    padding: 0.78rem 0.82rem;
+  }
+
+  .log-id {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 0.28rem;
+    color: var(--ink-muted);
+    font-size: 0.74rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .log-id strong {
+    font-size: 1.25rem;
+    color: var(--accent-rust-soft);
+    line-height: 1;
+  }
+
+  .log-entry h3 {
+    margin: 0 0 0.34rem;
+    font-size: 1.05rem;
+    color: var(--ink-main);
+  }
+
+  .log-entry p {
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: 0.94rem;
+  }
+
+  .tag {
+    display: inline-block;
+    margin: 0 0 0.4rem;
+    padding: 0.12rem 0.46rem;
+    background: #325578;
+    border: 1px solid #8cb5d1;
+    color: #eaf6ff;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .roster-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.95rem;
+  }
+
+  .roster-card {
+    background: var(--card-cream);
+    border: 1px solid #8e7758;
+    color: var(--card-ink);
+    padding: 0.85rem 0.8rem;
+    box-shadow: 0 6px 14px rgba(11, 24, 38, 0.3);
+    transform: rotate(-1deg);
+  }
+
+  .roster-card:nth-child(2n) {
+    transform: rotate(1deg);
+  }
+
+  .roster-card h3 {
+    margin: 0;
+    font-size: 1.03rem;
+  }
+
+  .roster-card p {
+    margin: 0.35rem 0 0;
+    font-size: 0.8rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #5a4c3b;
+  }
+
+  .cta-band {
+    margin-top: 1.3rem;
+    border-top: 1px solid var(--border-strong);
+    border-bottom: 1px solid var(--border-strong);
+    padding: 2rem 0;
+  }
+
+  .cta-band h2 {
+    margin: 0 0 0.7rem;
+    font-size: clamp(1.45rem, 3.8vw, 2rem);
+  }
+
+  .cta-band p {
+    margin: 0 0 1rem;
+    color: var(--ink-soft);
+    max-width: 66ch;
+  }
+
+  .join-link {
+    display: inline-block;
+    text-decoration: none;
+    border: 1px solid var(--accent-rust);
+    background: var(--accent-rust);
+    color: #2b1b10;
+    padding: 0.56rem 0.88rem;
+    font-size: 0.84rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .join-link:hover {
+    background: #e49a67;
+    border-color: #e49a67;
+  }
+
+  .join-link:active {
+    background: var(--accent-rust-soft);
+    border-color: var(--accent-rust-soft);
+  }
+
+  .title-block {
+    margin: 1.1rem 0 1.4rem;
+    border: 1px solid var(--border-strong);
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    font-size: 0.73rem;
+    color: var(--ink-muted);
+    letter-spacing: 0.08em;
+  }
+
+  .title-block div {
+    padding: 0.58rem 0.7rem;
+    border-left: 1px solid var(--border-soft);
+    text-transform: uppercase;
+  }
+
+  .title-block div:first-child {
+    border-left: 0;
+  }
+
+  @media (max-width: 1020px) {
+    .drawings-grid,
+    .systems-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .systems-grid .plate:last-child {
+      max-width: 620px;
+    }
+  }
+
+  @media (max-width: 880px) {
+    .hero-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .plate-emblem {
+      grid-template-columns: 1fr;
+    }
+
+    .roster-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 680px) {
+    .site-nav {
+      display: none;
+    }
+
+    .subgallery-two {
+      grid-template-columns: 1fr;
+    }
+
+    .roster-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .log-entry {
+      grid-template-columns: 1fr;
+    }
+
+    .metric-list li {
+      grid-template-columns: 1fr;
+    }
+
+    .title-block {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>
 </head>
 <body>
-<h1>Project Atlas</h1>
-<p>Competing in the NASA Human Exploration Rover Challenge, Rover Challenge High School Division.</p>
-<p>Edison Academy Magnet School</p>
+  <header class="site-header">
+    <div class="page-wrap nav-row">
+      <a class="mark mono" href="#top">PROJECT<span>_</span>ATLAS</a>
+      <nav class="site-nav mono" aria-label="Primary">
+        <a href="#drawings">CAD Plates</a>
+        <a href="#systems">Systems</a>
+        <a href="#logbook">Build Log</a>
+        <a href="#roster">Roster</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top" class="page-wrap">
+    <section class="sheet" aria-labelledby="hero-heading">
+      <div class="hero-grid">
+        <div>
+          <h1 id="hero-heading">Project Atlas: engineering logbook for a six-wheel rocker-bogie rover</h1>
+          <p class="lede">Edison Academy Magnet School develops this rover for craters, loose gravel, and uneven terrain on the NASA Human Exploration Rover Challenge obstacle course. CAD drawings, subsystem records, and build entries are kept as one annotated field sheet.</p>
+          <ul class="metric-list mono" aria-label="Key rover metrics">
+            <li><strong>Target speed</strong><span>5 mph max</span></li>
+            <li><strong>Total mass</strong><span>60 lb max</span></li>
+            <li><strong>Mission computer</strong><span>Raspberry Pi 5</span></li>
+            <li><strong>Mission mechanism</strong><span>Worm-gear drive, 2200 mAh battery</span></li>
+            <li><strong>Wheel choice</strong><span>Chevron tread for loose-surface traction</span></li>
+          </ul>
+        </div>
+
+        <div class="hero-plates">
+          <figure class="plate plate-emblem" tabindex="0">
+            <img src="assets/cad/emblem-patch.jpg" alt="Project Atlas mission patch showing Atlas holding a globe in a circular crest." width="713" height="534" loading="lazy">
+            <p><span class="mono">Mission patch:</span> official team emblem used in the design review report and event materials.</p>
+          </figure>
+          <figure class="plate" tabindex="0">
+            <img src="assets/cad/rover-iso-render.jpg" alt="Isometric CAD render of the six-wheel Project Atlas rover on a neutral studio background." width="719" height="559" loading="eager">
+            <figcaption class="mono">Rover isometric render - full six-wheel rocker-bogie assembly</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="sheet" id="drawings" aria-labelledby="drawings-title">
+      <h2 id="drawings-title" class="section-head mono">Dimensioned CAD record</h2>
+      <div class="drawings-grid">
+        <figure class="plate" tabindex="0">
+          <img src="assets/cad/chassis-drawing.jpg" alt="Dimensioned engineering drawing titled Project Atlas EAMS Rover Chassis, with orthographic views and title block." width="1950" height="1507" loading="eager">
+          <figcaption class="mono">Primary chassis sheet - orthographic dimensions, isometric view, and title block</figcaption>
+        </figure>
+
+        <div class="subgallery">
+          <figure class="plate" tabindex="0">
+            <img src="assets/cad/mission-subsystem-drawing-1.jpg" alt="Mission subsystem drawing sheet one with measured enclosure views and dimensions." width="1950" height="1507" loading="lazy">
+            <figcaption class="mono">Mission subsystem drawing - sheet 1</figcaption>
+          </figure>
+          <figure class="plate" tabindex="0">
+            <img src="assets/cad/mission-subsystem-drawing-2.jpg" alt="Mission subsystem drawing sheet two with additional dimensions and detail callouts." width="1912" height="1478" loading="lazy">
+            <figcaption class="mono">Mission subsystem drawing - sheet 2</figcaption>
+          </figure>
+        </div>
+      </div>
+      <div class="subgallery-two" style="margin-top: 0.9rem;">
+        <figure class="plate" tabindex="0">
+          <img src="assets/cad/mission-subsystem-render-closed.jpg" alt="Closed mission-subsystem CAD render with full enclosure panels installed." width="776" height="634" loading="lazy">
+          <figcaption class="mono">Mission subsystem render - closed configuration</figcaption>
+        </figure>
+        <figure class="plate" tabindex="0">
+          <img src="assets/cad/mission-subsystem-render-sensor.jpg" alt="Mission-subsystem CAD render showing the sensor-facing side of the enclosure." width="597" height="464" loading="lazy">
+          <figcaption class="mono">Mission subsystem render - sensor-facing side</figcaption>
+        </figure>
+      </div>
+      <p class="caption-note">These CAD sheets are the structural backbone of the build log: fabrication dimensions, subsystem packaging, and review-ready evidence from the actual report.</p>
+    </section>
+
+    <section class="sheet" id="systems" aria-labelledby="systems-title">
+      <h2 id="systems-title" class="section-head mono">Electrical and control architecture</h2>
+      <div class="systems-grid">
+        <figure class="plate" tabindex="0">
+          <img src="assets/cad/schematic-drive.jpg" alt="Drive-system electrical schematic used by the Project Atlas team." width="835" height="588" loading="lazy">
+          <figcaption class="mono">Drive schematic</figcaption>
+        </figure>
+        <figure class="plate" tabindex="0">
+          <img src="assets/cad/schematic-power.png" alt="Power-distribution schematic for Project Atlas electronics." width="832" height="581" loading="lazy">
+          <figcaption class="mono">Power-distribution schematic</figcaption>
+        </figure>
+        <figure class="plate" tabindex="0">
+          <img src="assets/cad/system-block-diagram.png" alt="System block diagram linking control and communication, software, mission hardware, drivetrain, electrical power, and chassis subsystems." width="625" height="735" loading="lazy">
+          <figcaption class="mono">System architecture block diagram</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="sheet logbook-sheet" id="logbook" aria-labelledby="logbook-title">
+      <h2 id="logbook-title" class="section-head mono">Dated build log entries</h2>
+      <div class="log-rows">
+        <article class="log-entry">
+          <div class="log-id mono"><strong>014</strong><span>2026-10-04</span></div>
+          <div>
+            <span class="tag mono">Mobility and Drivetrain</span>
+            <h3>Chevron-tread wheels selected after loose-gravel traction checks</h3>
+            <p>Wheel tread comparison favored the chevron profile for climbing out of shallow gravel pockets and maintaining control through uneven transitions.</p>
+          </div>
+        </article>
+
+        <article class="log-entry">
+          <div class="log-id mono"><strong>013</strong><span>2026-09-23</span></div>
+          <div>
+            <span class="tag mono">Mission Hardware and Sensors</span>
+            <h3>Worm-gear mission subsystem integrated with 2200 mAh battery pack</h3>
+            <p>Packaging review confirms the enclosure and power module fit the mission-bay envelope while preserving service access for sensor wiring.</p>
+          </div>
+        </article>
+
+        <article class="log-entry">
+          <div class="log-id mono"><strong>012</strong><span>2026-09-10</span></div>
+          <div>
+            <span class="tag mono">Software and Controls</span>
+            <h3>Raspberry Pi 5 mission computer baseline verified</h3>
+            <p>Control and communication pathway was validated against the system block diagram so software, mission hardware, and drivetrain interfaces stay synchronized.</p>
+          </div>
+        </article>
+
+        <article class="log-entry">
+          <div class="log-id mono"><strong>011</strong><span>2026-08-29</span></div>
+          <div>
+            <span class="tag mono">Chassis and Structural</span>
+            <h3>Mass budget and packaging check held under event constraints</h3>
+            <p>Assembly target remains under the 60 lb limit while preserving six-wheel rocker-bogie articulation for obstacle segments with craters and undulating surfaces.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="sheet" id="roster" aria-labelledby="roster-title">
+      <h2 id="roster-title" class="section-head mono">Subsystem roster cards</h2>
+      <div class="roster-grid">
+        <article class="roster-card">
+          <h3>Chassis and Structural</h3>
+        </article>
+        <article class="roster-card">
+          <h3>Electrical and Power</h3>
+        </article>
+        <article class="roster-card">
+          <h3>Controls</h3>
+        </article>
+        <article class="roster-card">
+          <h3>Mobility and Drivetrain</h3>
+        </article>
+        <article class="roster-card">
+          <h3>Mission Hardware and Sensors</h3>
+        </article>
+        <article class="roster-card">
+          <h3>Software</h3>
+        </article>
+      </div>
+    </section>
+
+    <section class="cta-band" id="join" aria-labelledby="join-title">
+      <h2 id="join-title">Shop sessions continue weekly at Edison Academy Magnet School</h2>
+      <p>Students interested in fabrication, controls, electronics, and mission systems can request build-log access and join the next rover work session.</p>
+      <a class="join-link mono" href="mailto:projectatlas@edisonacademy.org">Request Build Session Info</a>
+    </section>
+
+    <footer class="title-block mono">
+      <div>Project: Atlas Rover</div>
+      <div>School: Edison Academy Magnet School</div>
+      <div>Division: HERC RC High School</div>
+      <div>Sheet: 01 / Home Page Rev A</div>
+    </footer>
+  </main>
 </body>
 </html>
