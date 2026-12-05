@@ -152,7 +152,6 @@
     let bridgeST = null;
     let travelST = null;
     let bridgeProgress = 0;
-    let travelProgress = 0;
 
     // Progress is derived straight from the scroll position so jumping or scrolling back to the
     // top can never leave stale state (scrub callbacks may skip the final update).
@@ -161,10 +160,8 @@
         return;
       }
       const bridgeLen = Math.max(1, getBridge());
-      const travelLen = Math.max(1, getDistance());
       const y = window.scrollY - pinST.start;
       bridgeProgress = hero ? clamp(y / bridgeLen, 0, 1) : 1;
-      travelProgress = clamp((y - getBridge()) / travelLen, 0, 1);
     };
 
     const syncState = () => {
@@ -267,12 +264,10 @@
             end: () => pinST.start + getBridge(),
             scrub: 0.7,
             invalidateOnRefresh: true,
-            onUpdate: (self) => {
-              bridgeProgress = self.progress;
+            onUpdate: () => {
               syncState();
             },
-            onRefresh: (self) => {
-              bridgeProgress = self.progress;
+            onRefresh: () => {
               syncState();
             },
           },
@@ -352,12 +347,10 @@
           end: () => pinST.start + getBridge() + Math.max(1, getDistance()),
           scrub: 0.8,
           invalidateOnRefresh: true,
-          onUpdate: (self) => {
-            travelProgress = self.progress;
+          onUpdate: () => {
             syncState();
           },
-          onRefresh: (self) => {
-            travelProgress = self.progress;
+          onRefresh: () => {
             syncState();
           },
         },
@@ -593,7 +586,7 @@
     let target = null;
     try {
       target = document.getElementById(decodeURIComponent(id));
-    } catch (error) {
+    } catch {
       target = null;
     }
     if (!target || !target.classList.contains("panel")) {
@@ -609,7 +602,7 @@
     }
     try {
       history.pushState(null, "", hash);
-    } catch (error) {
+    } catch {
       /* hash-only navigation is optional */
     }
   };
@@ -683,7 +676,7 @@
   try {
     // positions are managed here; the browser must not restore a stale offset on reload
     history.scrollRestoration = "manual";
-  } catch (error) {
+  } catch {
     /* ignore */
   }
 

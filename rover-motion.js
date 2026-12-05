@@ -116,7 +116,7 @@
 
   function makeLayer(box) {
     const canvas = document.createElement("canvas");
-    return { box, canvas, ctx: canvas.getContext("2d"), ox: 0, oy: 0 };
+    return { box, canvas, ctx: canvas.getContext("2d") };
   }
 
   const overlay = document.createElement("canvas");
@@ -129,7 +129,6 @@
   let overlayOpacity = -1;
   let spin = 0; // radians, wheel roll
   let paintedSpin = NaN;
-  let paintedFade = NaN;
 
   const grey = (value) => {
     const v = Math.max(0, Math.min(255, Math.round(value)));

@@ -391,7 +391,7 @@
     });
     try {
       dialog.setPointerCapture(event.pointerId);
-    } catch (error) {
+    } catch {
       // pointer may already be gone
     }
     if (pointers.size === 1) {
@@ -451,7 +451,7 @@
     pointers.delete(event.pointerId);
     try {
       dialog.releasePointerCapture(event.pointerId);
-    } catch (error) {
+    } catch {
       // already released
     }
 
