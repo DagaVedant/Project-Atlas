@@ -32,7 +32,6 @@
   }
 
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-  const smooth = (t) => t * t * (3 - 2 * t);
 
   const setHeaderHeight = () => {
     if (!header) {
@@ -55,118 +54,12 @@
   /* Vertical mode: phones, reduced motion, or no GSAP                   */
   /* ------------------------------------------------------------------ */
 
-  // Elements that already faded in once never hide again (tab switches, rebuilds).
-  const revealed = new WeakSet();
-
-  // Phone reveals. Hidden states are applied here (JS only) and always removed again.
-  // Returns a dispose function that restores every element.
-  const setupVerticalReveals = (tab) => {
-    const noop = () => {};
-    if (!("IntersectionObserver" in window) || !Element.prototype.animate) {
-      return noop;
-    }
-
-    const ease = "cubic-bezier(0.22, 1, 0.36, 1)";
-    const pending = new Set();
-    const running = new Set();
-
-    const targets = Array.from(
-      tab.el.querySelectorAll(".panel:not(.hero-panel) .section-head, .plate")
-    ).filter((el) => !revealed.has(el));
-    if (!targets.length) {
-      return noop;
-    }
-
-    const finish = (el) => {
-      el.style.opacity = "";
-      el.style.transform = "";
-      pending.delete(el);
-    };
-
-    const reveal = (el, animate) => {
-      if (revealed.has(el)) {
-        return;
-      }
-      revealed.add(el);
-      observer.unobserve(el);
-
-      if (!animate) {
-        finish(el);
-        return;
-      }
-
-      const anim = el.animate(
-        [
-          { opacity: 0, transform: "translateY(18px)" },
-          { opacity: 1, transform: "translateY(0)" },
-        ],
-        { duration: 520, easing: ease, fill: "both" }
-      );
-      running.add(anim);
-      anim.onfinish = () => {
-        finish(el);
-        anim.cancel();
-        running.delete(anim);
-      };
-    };
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            reveal(entry.target, true);
-          } else if (entry.boundingClientRect.top < 0 && entry.boundingClientRect.height > 0) {
-            // already scrolled past (e.g. restored scroll position): never leave it hidden
-            reveal(entry.target, false);
-          }
-        });
-      },
-      { rootMargin: "0px 0px -12% 0px", threshold: 0 }
-    );
-
-    targets.forEach((el) => {
-      el.style.opacity = "0";
-      el.style.transform = "translateY(18px)";
-      pending.add(el);
-      observer.observe(el);
-    });
-
-    // Anything sitting in the last stretch of the page can never cross the observer margin.
-    const flushAtBottom = () => {
-      if (tab.el.hidden) {
-        return;
-      }
-      const atBottom =
-        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
-      if (atBottom) {
-        Array.from(pending).forEach((el) => reveal(el, true));
-      }
-    };
-    window.addEventListener("scroll", flushAtBottom, { passive: true });
-    window.addEventListener("resize", flushAtBottom);
-    window.addEventListener("load", flushAtBottom);
-
-    return () => {
-      window.removeEventListener("scroll", flushAtBottom);
-      window.removeEventListener("resize", flushAtBottom);
-      window.removeEventListener("load", flushAtBottom);
-      observer.disconnect();
-      running.forEach((anim) => anim.cancel());
-      running.clear();
-      Array.from(pending).forEach(finish);
-    };
-  };
-
-  const buildVertical = (tab, withMotion) => {
+  const buildVertical = (tab) => {
     document.body.classList.remove("js-horizontal");
     const { hero } = tab;
     const cleanups = [];
     if (window.AtlasRover) {
       window.AtlasRover.reset(); // no hand-off in the plain page: full rover motion
-    }
-
-    if (withMotion) {
-      cleanups.push(setupVerticalReveals(tab));
     }
 
     // Hero counts as showing while most of it is still on screen below the header.
@@ -230,13 +123,19 @@
       cleanups.push(() => ScrollTrigger.removeEventListener(type, handler));
     };
 
+    const pageMargin = () => {
+      const raw = getComputedStyle(document.documentElement).getPropertyValue("--page-margin").trim();
+      const value = Number.parseFloat(raw);
+      return Number.isFinite(value) ? value : 24;
+    };
+
     const getDistance = () => Math.max(0, track.scrollWidth - window.innerWidth);
     // Hero -> chassis hand-off takes about half a viewport of scroll (CAD tab only).
     const getBridge = () => (hero ? Math.round(window.innerHeight * 0.5) : 0);
     const headerOffset = () => (header ? header.offsetHeight : 0);
 
     // Layout box of an element relative to the shell. Uses offset* so current transforms
-    // (track travel, hero tweens, panel scaling) never leak into the measurement.
+    // (track travel, hero tweens) never leak into the measurement.
     const layoutBox = (el) => {
       let x = 0;
       let y = 0;
@@ -254,73 +153,6 @@
     let travelST = null;
     let bridgeProgress = 0;
     let travelProgress = 0;
-
-    // Per-panel stage motion, driven by the panel's distance from the viewport centre.
-    // Only transform and opacity are touched, on elements the hero bridge does not use
-    // (figure.plate and the span inside each title).
-    const stages = panels.map((panel) => ({
-      panel,
-      title: panel.querySelector(".section-head > span"),
-      plates: Array.from(panel.querySelectorAll(".plate")),
-    }));
-
-    const applyStageMotion = () => {
-      const vw = window.innerWidth || 1;
-      const trackX = Number(gsap.getProperty(track, "x")) || 0;
-
-      stages.forEach(({ panel, title, plates }) => {
-        // d > 0: panel approaching from the right; d < 0: panel leaving to the left
-        const d = (panel.offsetLeft + trackX) / vw;
-        let scale = 1;
-        let alpha = 1;
-        let titleAlpha = 1;
-        let titleX = 0;
-
-        if (d > 0) {
-          const p = 1 - clamp(d, 0, 1);
-          const e = smooth(p);
-          scale = 0.86 + 0.14 * e;
-          alpha = 0.12 + 0.88 * e;
-          // the title settles ahead of its drawing
-          const t = smooth(clamp(p / 0.7, 0, 1));
-          titleAlpha = t;
-          titleX = (1 - t) * 40;
-        } else if (d < 0) {
-          const u = clamp(-d, 0, 1);
-          const e = smooth(u);
-          scale = 1 - 0.06 * e;
-          alpha = 1 - 0.75 * e;
-          const t = smooth(clamp(u / 0.6, 0, 1));
-          titleAlpha = 1 - t;
-          titleX = -24 * t;
-        }
-
-        const plateTransform = scale >= 0.9995 ? "" : `scale(${scale.toFixed(4)})`;
-        const plateOpacity = alpha >= 0.9995 ? "" : alpha.toFixed(3);
-        plates.forEach((plate) => {
-          plate.style.transform = plateTransform;
-          plate.style.opacity = plateOpacity;
-        });
-
-        if (title) {
-          title.style.transform = Math.abs(titleX) < 0.05 ? "" : `translateX(${titleX.toFixed(2)}px)`;
-          title.style.opacity = titleAlpha >= 0.9995 ? "" : titleAlpha.toFixed(3);
-        }
-      });
-    };
-
-    const clearStageMotion = () => {
-      stages.forEach(({ title, plates }) => {
-        plates.forEach((plate) => {
-          plate.style.transform = "";
-          plate.style.opacity = "";
-        });
-        if (title) {
-          title.style.transform = "";
-          title.style.opacity = "";
-        }
-      });
-    };
 
     // Progress is derived straight from the scroll position so jumping or scrolling back to the
     // top can never leave stale state (scrub callbacks may skip the final update).
@@ -360,7 +192,7 @@
 
       if (hero) {
         const heroStage = hero.querySelector(".hero-stage");
-        const heroHeadline = hero.querySelector(".hero-headline");
+        const heroBrand = hero.querySelector(".hero-brand");
         const heroPatch = hero.querySelector(".hero-patch-wrap");
         const heroRoverWrap = hero.querySelector(".hero-rover-wrap");
         const heroRover = hero.querySelector(".hero-rover");
@@ -369,6 +201,10 @@
         const chassisTitle = chassisPanel.querySelector(".section-head");
         const chassisLink = chassisPanel.querySelector(".plate-link");
         const chassisImg = chassisPanel.querySelector("img");
+        // Later strip panels sit under the transparent hero once its veil lifts; keep them
+        // visually hidden until the hero itself is gone. Use opacity (not visibility/inert)
+        // so picture links stay in tab order; pointer-events blocks clicks through the hero.
+        const restPanels = panels.slice(1);
 
         // Opaque pixels of the rover cutout as fractions of the image (the PNG has transparent padding).
         const ROVER_INK = { x0: 30 / 719, y0: 40 / 559, x1: 670 / 719, y1: 530 / 559 };
@@ -444,9 +280,17 @@
         bridgeST = bridge.scrollTrigger;
 
         bridge
-          // hero leaves: headline first and fastest, patch right behind it
+          // Lift the navy veil so the chassis sheet can rise under the rover; brand is
+          // already leaving so the strip never reads through hero content at rest.
+          .fromTo(
+            hero,
+            { backgroundColor: "rgb(13, 27, 61)" },
+            { backgroundColor: "rgba(13, 27, 61, 0)", ease: "power1.in", duration: 0.35 },
+            0.05
+          )
+          // hero leaves: brand row first and fastest, patch right behind it
           .to(
-            heroHeadline,
+            heroBrand,
             {
               y: -24, // small travel, fully faded well before it could meet the header
               autoAlpha: 0,
@@ -469,11 +313,11 @@
             },
             0
           )
-          // the white sheet fades up behind the arriving rover
+          // the white sheet fades up behind the arriving rover (opacity only: keep focusable)
           .fromTo(
             chassisLink,
-            { autoAlpha: 0 },
-            { autoAlpha: 1, ease: "power1.inOut", duration: 0.5 },
+            { opacity: 0, pointerEvents: "none" },
+            { opacity: 1, pointerEvents: "auto", ease: "power1.inOut", duration: 0.5 },
             0.1
           )
           // only once it sits on the isometric view at matching size does the rover cross-fade out
@@ -486,6 +330,15 @@
             { autoAlpha: 1, y: 0, ease: "power2.out", duration: 0.22 },
             0.72
           );
+
+        if (restPanels.length) {
+          bridge.fromTo(
+            restPanels,
+            { opacity: 0, pointerEvents: "none" },
+            { opacity: 1, pointerEvents: "auto", ease: "power1.out", duration: 0.2 },
+            0.78
+          );
+        }
       }
 
       /* ---------- Horizontal travel ---------- */
@@ -493,7 +346,6 @@
       const horizontalTween = gsap.to(track, {
         x: () => -getDistance(),
         ease: "none",
-        onUpdate: applyStageMotion,
         scrollTrigger: {
           trigger: shell,
           start: () => pinST.start + getBridge(),
@@ -513,7 +365,6 @@
       travelST = horizontalTween.scrollTrigger;
     }, tab.el);
 
-    listenST("refresh", applyStageMotion);
     listenST("refresh", syncState);
     listen(window, "scroll", syncState, { passive: true });
     // an anchor jump can scroll the clipped shell sideways; it must never stay shifted
@@ -533,7 +384,6 @@
           st.animation.progress(st.progress);
         }
       });
-      applyStageMotion();
       syncState();
     };
 
@@ -547,35 +397,91 @@
       }
     };
 
+    // Section ids land so the section starts at the left page margin, clamped at the end.
     const scrollToPanel = (panel, behavior) => {
       if (panel === hero) {
         jump(pinST.start, behavior);
         return;
       }
       const distance = getDistance();
-      if (distance <= 0) {
+      if (distance <= 0 || !travelST) {
         panel.scrollIntoView({ behavior, block: "start" });
         return;
       }
-      const shift = clamp(panel.offsetLeft, 0, distance);
+      // First section sits at the left margin when travel is 0 (track padding); others are relative to it.
+      const origin = panels.length ? trackOffsetLeft(panels[0]) : pageMargin();
+      const shift = clamp(trackOffsetLeft(panel) - origin, 0, distance);
+      const destination = travelST.start + (shift / distance) * (travelST.end - travelST.start);
+      jump(destination, behavior);
+    };
+
+    // Position within the track border box (stable under the live translate).
+    const trackOffsetLeft = (el) =>
+      el.getBoundingClientRect().left - track.getBoundingClientRect().left;
+
+    // Bring a focused picture (or its panel) into view: finish the hero hand-off if needed,
+    // then shift horizontally so the target is fully inside the page margins (Tab and Shift+Tab).
+    const scrollToFocusTarget = (target, behavior) => {
+      const distance = getDistance();
+      const bridgeEnd = pinST ? pinST.start + getBridge() : 0;
+      const needsBridge = Boolean(hero) && window.scrollY < bridgeEnd - 0.5;
+
+      if (distance <= 0 || !travelST) {
+        if (needsBridge) {
+          jump(bridgeEnd, behavior);
+        }
+        return;
+      }
+
+      // Native Tab focus scrolls overflow:hidden ancestors (the pinned shell). That
+      // temporary scrollLeft makes an off-screen plate look in-view via getBoundingClientRect,
+      // so the handler would skip the window jump; then the shell listener clears scrollLeft
+      // and the picture stays off-screen. Clear before measuring; prefer track layout + travel x
+      // so a residual shell shift cannot hide the need to move.
+      if (shell.scrollLeft) {
+        shell.scrollLeft = 0;
+      }
+
+      const margin = pageMargin();
+      const trackX = Number(gsap.getProperty(track, "x")) || 0;
+      const layoutLeft = trackOffsetLeft(target);
+      const width = target.getBoundingClientRect().width;
+      const left = layoutLeft + trackX;
+      const right = left + width;
+      const viewLeft = margin;
+      const viewRight = window.innerWidth - margin;
+      let nextX = -trackX;
+      let needsShift = false;
+      if (left < viewLeft) {
+        nextX = layoutLeft - margin;
+        needsShift = true;
+      } else if (right > viewRight) {
+        nextX = layoutLeft + width - (window.innerWidth - margin);
+        needsShift = true;
+      }
+      if (!needsShift && !needsBridge) {
+        return;
+      }
+      const shift = clamp(needsShift ? nextX : -trackX, 0, distance);
       const destination = travelST.start + (shift / distance) * (travelST.end - travelST.start);
       jump(destination, behavior);
     };
 
     listen(track, "focusin", (event) => {
+      const plate = event.target.closest(".plate");
       const focusedPanel = event.target.closest(".panel");
-      if (!focusedPanel) {
+      if (!plate && !focusedPanel) {
         return;
       }
-      const rect = focusedPanel.getBoundingClientRect();
-      if (rect.left < 0 || rect.right > window.innerWidth) {
-        scrollToPanel(focusedPanel, "smooth");
-      }
+      const target = plate || focusedPanel;
+      // After the browser's focus scrollIntoView on the shell, so we can clear scrollLeft first.
+      requestAnimationFrame(() => {
+        scrollToFocusTarget(target, "smooth");
+      });
     });
 
     // Pin distances must be right from the first frame of the tab.
     ScrollTrigger.refresh();
-    applyStageMotion();
     syncState();
 
     return {
@@ -596,7 +502,6 @@
         cleanups.forEach((fn) => fn());
         cleanups.length = 0;
         ctx.revert();
-        clearStageMotion();
         shell.scrollLeft = 0;
         if (window.AtlasRover) {
           window.AtlasRover.reset();
@@ -618,7 +523,7 @@
     if (canUseHorizontal()) {
       return buildHorizontal(tab, intro);
     }
-    return buildVertical(tab, !reduceMotionQuery.matches && Boolean(window.gsap));
+    return buildVertical(tab);
   };
 
   const applyTabState = () => {

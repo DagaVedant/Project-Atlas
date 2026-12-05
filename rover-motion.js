@@ -2,7 +2,7 @@
 
    Layers (all transform / opacity only, plus two canvases):
      .hero-rover-wrap   scroll hand-off to the chassis drawing (owned by horizontal-scroll.js)
-       .rover-ground    canvas: ground streaming past, tyre tracks, dust (stays put during the drive-in)
+       .rover-ground    canvas: crisp tracks, pebbles and dashes streaming past
        .rover-drive     one-time drive-in; the contact shadow lives here so it travels with the rover
          .rover-shadow
          .rover-motion  settle, idle and pointer motion; faded to zero by the hand-off
@@ -167,7 +167,6 @@
      ground and the heading of the drive-in agree. */
 
   const SIDES = [[1, 2, 3], [0, 4]]; // wheel indices per side
-  const REAR_WHEELS = [3, 4]; // rearmost wheel on each side (dust is kicked up behind these)
 
   const ground = (() => {
     let ax = 0;
@@ -520,8 +519,6 @@
   const H_HALF = 600; // half-width of the strip (image px)
   const TRACK_LEN = 340; // image px
   const TRACK_WIDTH = 34; // image px
-  const DUST_RATE = 20; // particles per second per rear wheel at cruise
-  const DUST_MAX = 150;
 
   const groundCanvas = document.createElement("canvas");
   groundCanvas.className = "rover-ground";
@@ -530,7 +527,6 @@
   const gctx = groundCanvas.getContext("2d");
   const maskCanvas = document.createElement("canvas");
   const mctx = maskCanvas.getContext("2d");
-  let dustSprite = null;
   let groundReady = false;
   let groundDirty = true;
   let gdpr = 1;
@@ -546,8 +542,6 @@
   let groundOpacity = -1;
   let driveX = 0; // drive-in offset of the rover, css px
   let driveY = 0;
-  const dust = [];
-  const dustAcc = REAR_WHEELS.map(() => 0);
 
   const rand = (() => {
     let s = 0x2f6e2b1;
@@ -566,6 +560,7 @@
 
   const wrapStrip = (v) => ((((v + G_HALF) % (2 * G_HALF)) + 2 * G_HALF) % (2 * G_HALF)) - G_HALF;
 
+  // Crisp ground: fade only at the canvas ends (no haze / radial wash).
   const buildMask = (cw, ch) => {
     const mw = maskCanvas.width;
     const mh = maskCanvas.height;
@@ -574,22 +569,10 @@
     mctx.clearRect(0, 0, mw, mh);
     mctx.setTransform(gdpr, 0, 0, gdpr, 0, 0);
 
-    // soft ellipse in the ground plane
-    const rg = 440 * gk;
-    const rh = 480 * gk;
-    mctx.save();
-    mctx.transform(ground.tx * rg, ground.ty * rg, ground.lx * rh, ground.ly * rh, gcx, gcy);
-    const radial = mctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-    radial.addColorStop(0, "rgba(0,0,0,1)");
-    radial.addColorStop(0.45, "rgba(0,0,0,0.9)");
-    radial.addColorStop(0.75, "rgba(0,0,0,0.35)");
-    radial.addColorStop(1, "rgba(0,0,0,0)");
-    mctx.fillStyle = radial;
-    mctx.fillRect(-1, -1, 2, 2);
-    mctx.restore();
+    mctx.fillStyle = "rgba(0,0,0,1)";
+    mctx.fillRect(0, 0, cw, ch);
 
-    // feathered canvas edges
-    const ew = clamp(Math.min(cw, ch) * 0.12, 16, 64);
+    const ew = clamp(Math.min(cw, ch) * 0.1, 16, 56);
     mctx.globalCompositeOperation = "destination-in";
     const sideFade = (x0, y0, x1, y1, len) => {
       const g = mctx.createLinearGradient(x0, y0, x1, y1);
@@ -603,10 +586,10 @@
     sideFade(0, 0, cw, 0, cw);
     sideFade(0, 0, 0, ch, ch);
 
-    // keep the headline row clear: the wrap reaches up behind it by its negative top margin
+    // keep the brand row clear: the wrap reaches up behind it by its negative top margin
     const clearTop = clamp(-(parseFloat(window.getComputedStyle(wrap).marginTop) || 0), 0, ch * 0.6);
     if (clearTop > 0) {
-      const reach = clamp(ch * 0.2, 24, 90);
+      const reach = clamp(ch * 0.16, 20, 72);
       const top = mctx.createLinearGradient(0, clearTop, 0, clearTop + reach);
       top.addColorStop(0, "rgba(0,0,0,0)");
       top.addColorStop(1, "rgba(0,0,0,1)");
@@ -646,64 +629,9 @@
     groundDirty = true;
   };
 
-  const makeDustSprite = () => {
-    const c = document.createElement("canvas");
-    c.width = 32;
-    c.height = 32;
-    const g = c.getContext("2d");
-    const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-    grad.addColorStop(0, "rgba(196,208,230,0.95)");
-    grad.addColorStop(0.45, "rgba(180,194,220,0.5)");
-    grad.addColorStop(1, "rgba(180,194,220,0)");
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 32, 32);
-    return c;
-  };
-
   // the wheel's ground contact in css px, following the rover during the drive-in
   const contactX = (i) => gox + gk * ground.contacts[i].x + driveX;
   const contactY = (i) => goy + gk * ground.contacts[i].y + driveY;
-
-  const updateDust = (dt, ratio) => {
-    if (dt <= 0) {
-      return;
-    }
-    const gv = (IDLE_SPIN * ratio) * ground.speed * gk; // ground speed, css px/s
-    for (let i = dust.length - 1; i >= 0; i--) {
-      const p = dust[i];
-      p.age += dt;
-      if (p.age >= p.life) {
-        dust.splice(i, 1);
-        continue;
-      }
-      p.x += (-ground.tx * gv + p.vx) * dt;
-      p.y += (-ground.ty * gv + p.vy) * dt;
-      p.vx *= 1 - 1.5 * dt;
-      p.vy = p.vy * (1 - 1.5 * dt) - 6 * gk * dt; // drifts up very slightly
-    }
-    REAR_WHEELS.forEach((wi, n) => {
-      dustAcc[n] += dt * DUST_RATE * ratio;
-      while (dustAcc[n] >= 1) {
-        dustAcc[n] -= 1;
-        if (dust.length >= DUST_MAX) {
-          dustAcc[n] = 0;
-          break;
-        }
-        const back = (5 + rand() * 12) * gk;
-        const side = (rand() - 0.5) * 22 * gk;
-        dust.push({
-          x: contactX(wi) - ground.tx * back + ground.lx * side,
-          y: contactY(wi) - ground.ty * back + ground.ly * side,
-          vx: (rand() - 0.5) * 12 * gk,
-          vy: (rand() - 0.5) * 8 * gk,
-          age: 0,
-          life: 0.55 + rand() * 0.4,
-          r: (1.5 + rand() * 1.2) * gk,
-          peak: 0.3 + rand() * 0.15,
-        });
-      }
-    });
-  };
 
   const paintGround = (ratio) => {
     if (!groundReady) {
@@ -721,10 +649,6 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, groundCanvas.width, groundCanvas.height);
     ctx.setTransform(gdpr, 0, 0, gdpr, 0, 0);
-
-    // the ground itself: a visibly lighter pale blue-grey plane under the rover (edges feathered by the mask)
-    ctx.fillStyle = "rgba(182,196,222,0.17)";
-    ctx.fillRect(0, 0, gw, gh);
 
     const project = (g, h) => [gcx + gk * (g * tx + h * ground.lx), gcy + gk * (g * ty + h * ground.ly)];
     const visible = (x, y, pad) => x > -pad && x < gw + pad && y > -pad && y < gh + pad;
@@ -850,19 +774,9 @@
       }
     });
 
-    // dust behind the rear contacts: small, soft, short-lived
-    if (dustSprite) {
-      dust.forEach((p) => {
-        const u = p.age / p.life;
-        const a = p.peak * Math.pow(1 - u, 1.5) * Math.min(1, p.age / 0.08) * Math.min(strength, 1.4);
-        const r = p.r * (1 + 3.2 * u) * 2.2;
-        ctx.globalAlpha = Math.min(0.5, a);
-        ctx.drawImage(dustSprite, p.x - r, p.y - r, r * 2, r * 2);
-      });
-    }
     ctx.globalAlpha = 1;
 
-    // feather everything out
+    // fade only at the ends
     ctx.globalCompositeOperation = "destination-in";
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(maskCanvas, 0, 0);
@@ -881,9 +795,6 @@
     }
     if (!groundCanvas.parentNode) {
       wrap.insertBefore(groundCanvas, wrap.firstChild);
-    }
-    if (!dustSprite) {
-      dustSprite = makeDustSprite();
     }
     if (!resizeObserver && "ResizeObserver" in window) {
       resizeObserver = new ResizeObserver(layout);
@@ -907,7 +818,6 @@
     groundIn = 0;
     groundOpacity = -1;
     groundDist = 0;
-    dust.length = 0;
     driveX = 0;
     driveY = 0;
     groundCanvas.style.opacity = "0";
@@ -1023,16 +933,14 @@
       paintWheels();
     }
 
-    // ground, tracks and dust share this loop and the hand-off fade
+    // ground and tracks share this loop and the hand-off fade
     const groundAlpha = fade * groundIn;
     if (groundOpacity !== groundAlpha) {
       groundOpacity = groundAlpha;
       groundCanvas.style.opacity = groundAlpha.toFixed(3);
     }
     if (enabled && fade > 0 && groundReady && groundIn > 0 && (dt > 0 || groundDirty)) {
-      const ratio = omega / IDLE_SPIN;
-      updateDust(dt, ratio);
-      paintGround(ratio);
+      paintGround(omega / IDLE_SPIN);
     }
   };
 

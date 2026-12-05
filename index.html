@@ -4,7 +4,20 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Project Atlas | Edison Academy Rover</title>
+<meta name="description" content="Project Atlas is the Edison Academy Magnet School rover team in the NASA Human Exploration Rover Challenge.">
 <meta name="theme-color" content="#0d1b3d">
+<link rel="canonical" href="https://projectatlas.world/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://projectatlas.world/">
+<meta property="og:title" content="Project Atlas | Edison Academy Rover">
+<meta property="og:description" content="Project Atlas is the Edison Academy Magnet School rover team in the NASA Human Exploration Rover Challenge.">
+<meta property="og:image" content="https://projectatlas.world/assets/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Project Atlas | Edison Academy Rover">
+<meta name="twitter:description" content="Project Atlas is the Edison Academy Magnet School rover team in the NASA Human Exploration Rover Challenge.">
+<meta name="twitter:image" content="https://projectatlas.world/assets/og.jpg">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
@@ -58,9 +71,11 @@
     --header-height: 64px;
     --panel-height: calc(100vh - var(--header-height));
 
-    --plate-pad: 16px;
-    --plate-radius: 14px;
+    --plate-pad: 12px;
+    --plate-radius: 3px;
     --caption-slot: 24px; /* 8px margin + 16px line */
+    --strip-gap: 96px; /* between sections on the bench */
+    --pair-gap: 24px; /* within a picture pair */
 
     /* one family */
     --font-sans: "Montserrat", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
@@ -207,23 +222,29 @@
     font-weight: 600;
     line-height: 1;
     color: var(--ink-muted);
-    transition: color 200ms var(--ease);
+    transition: color 200ms var(--ease), transform 180ms var(--ease);
   }
 
-  .site-nav a:hover,
   .site-nav a[aria-current="page"] {
     color: var(--off-white);
-  }
-
-  .site-nav a[aria-current="page"] {
     text-decoration: underline;
     text-decoration-thickness: 2px;
-    text-decoration-color: var(--off-white);
+    text-decoration-color: var(--flame-orange);
     text-underline-offset: 6px;
+  }
+
+  .site-nav a:active {
+    transform: scale(0.97);
   }
 
   .site-nav a:focus-visible {
     outline-offset: 2px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .site-nav a:hover {
+      color: var(--off-white);
+    }
   }
 
   /* ---------- Tabs ---------- */
@@ -276,11 +297,12 @@
     gap: var(--space-3);
   }
 
-  /* One subject per panel: short centred title, then the subject centred below it */
+  /* One subject per panel: title left-aligned to the first picture, then the drawings */
   .stage-layout {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
-    justify-items: center;
+    justify-items: start;
+    align-content: start;
     gap: var(--space-3);
   }
 
@@ -290,7 +312,7 @@
     font-weight: 700;
     line-height: 1.1;
     letter-spacing: -0.02em;
-    text-align: center;
+    text-align: left;
     color: var(--off-white);
     text-wrap: balance;
   }
@@ -300,13 +322,14 @@
   }
 
   .stage {
-    width: 100%;
+    width: max-content;
+    max-width: 100%;
     min-height: 0;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-3);
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: var(--pair-gap);
   }
 
   /* ---------- Hero ---------- */
@@ -315,12 +338,25 @@
     height: 100%;
     min-height: 0;
     display: grid;
-    /* left: headline, Edison logo, rover (the rover also tucks up beside the logo); right: one logo column */
+    /* left: brand row (name + Edison) then rover; right: one logo column */
     --side-w: min(clamp(160px, 17vw, 280px), calc((var(--panel-height) - 84px) / 2.55));
-    --edison-size: clamp(88px, min(9vw, 14vh), 124px);
+    --edison-size: clamp(72px, min(8vw, 12vh), 112px);
     grid-template-columns: minmax(0, 1fr) var(--side-w);
-    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     gap: var(--space-2) var(--space-3);
+  }
+
+  /* Name + Edison seal on one row; wraps under the name only when the cell is too narrow */
+  .hero-brand {
+    grid-column: 1;
+    grid-row: 1;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    max-width: 100%;
+    min-width: 0;
   }
 
   /* Right-hand column: mission patch, then NASA and HERC, stacked and centred on the patch's axis.
@@ -355,22 +391,13 @@
   }
 
   .hero-edison {
-    grid-column: 1;
-    grid-row: 2;
-    align-self: start;
-    justify-self: start;
-    position: relative;
-    z-index: 3;
     display: block;
+    flex: none;
     width: var(--edison-size);
     height: var(--edison-size);
   }
 
   .hero-headline {
-    grid-column: 1;
-    grid-row: 1;
-    align-self: center;
-    z-index: 2; /* the rover drives in across the hero but never over the headline */
     margin: 0;
     font-family: var(--font-brand);
     font-size: var(--size-hero);
@@ -393,15 +420,14 @@
 
   .hero-rover-wrap {
     position: relative;
-    /* fills everything under the headline: beside the Edison logo and down to the bottom of the panel */
+    /* fills everything under the brand row down to the bottom of the panel */
     grid-column: 1;
-    grid-row: 2 / -1;
+    grid-row: 2;
     justify-self: stretch;
     align-self: stretch;
     width: 100%;
-    /* The cutout has empty padding above the rover, so the box reaches up a little behind the headline's
-       row (the headline sits above it; the rover's own pixels still start clear of the text) */
-    --rover-lift: calc(var(--size-hero) * 0.4);
+    /* The cutout has empty padding above the rover, so the box reaches up a little behind the brand row */
+    --rover-lift: calc(var(--size-hero) * 0.28);
     margin-top: calc(var(--rover-lift) * -1);
     height: calc(100% + var(--rover-lift));
     min-height: 0;
@@ -448,19 +474,17 @@
     height: auto;
   }
 
-  /* Contact shadow under the wheels (only while the motion script is live) */
+  /* Simple contact shadow under the wheels (only while the motion script is live) */
   .rover-shadow {
     position: absolute;
-    left: 9%;
-    top: 66%;
-    width: 82%;
-    height: 32%;
+    left: 12%;
+    top: 72%;
+    width: 76%;
+    height: 18%;
     opacity: 0;
     pointer-events: none;
     transform-origin: 50% 50%;
-    background:
-      radial-gradient(closest-side, rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0.5) 50%, rgba(0, 0, 0, 0)) 50% 50% / 62% 62% no-repeat,
-      radial-gradient(closest-side, rgba(241, 239, 232, 0.1), rgba(241, 239, 232, 0));
+    background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0));
   }
 
   .rover-live .rover-shadow {
@@ -505,8 +529,7 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    transform-origin: center center;
+    align-items: flex-start;
   }
 
   .plate-link {
@@ -521,16 +544,22 @@
     outline: 2px solid transparent;
     outline-offset: 4px;
     cursor: zoom-in;
-    transition: outline-color 200ms var(--ease);
+    transition: outline-color 200ms var(--ease), transform 180ms var(--ease);
   }
 
-  .plate-link:hover {
-    outline-color: var(--border-strong);
+  .plate-link:active {
+    transform: scale(0.97);
   }
 
   .plate-link:focus-visible {
     outline: 3px solid var(--flame-orange);
     outline-offset: 4px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .plate-link:hover {
+      outline-color: var(--border-strong);
+    }
   }
 
   /* Every picture gets the same 4:3 frame; the art is fitted inside it, never cropped */
@@ -547,28 +576,20 @@
     margin-top: var(--space-1);
     font-size: var(--size-caption);
     line-height: 16px;
-    text-align: center;
+    text-align: left;
     color: var(--ink-muted);
   }
 
-  /* Desktop: one frame size for all panels, taken from the stage: half its width (so a pair fits
-     side by side) or its height less the caption slot, whichever is smaller. */
+  /* Desktop vertical / reduced-motion: same left alignment and plate surface */
   @media (min-width: 681px) {
     .stage {
-      container-type: size;
       flex-direction: row;
+      align-items: flex-start;
     }
 
     .plate-link {
       width: fit-content;
       max-width: 100%;
-    }
-
-    .plate img {
-      width: max(0px, min(
-        calc((100cqw - var(--space-3)) / 2 - 2 * var(--plate-pad)),
-        calc((100cqh - 2 * var(--plate-pad) - var(--caption-slot) - 2px) * 4 / 3)
-      ));
     }
 
     /* pictures without a caption keep the same vertical position as those with one */
@@ -707,9 +728,21 @@
     stroke-linejoin: round;
   }
 
-  .lightbox-close:hover,
-  .lightbox-ctl:hover:not(:disabled) {
-    background: #2f4580;
+  .lightbox-close,
+  .lightbox-ctl {
+    transition: background 200ms var(--ease), transform 180ms var(--ease);
+  }
+
+  .lightbox-close:active,
+  .lightbox-ctl:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .lightbox-close:hover,
+    .lightbox-ctl:hover:not(:disabled) {
+      background: #2f4580;
+    }
   }
 
   .lightbox-ctl:disabled {
@@ -717,7 +750,7 @@
     cursor: default;
   }
 
-  /* ---------- Horizontal mode ---------- */
+  /* ---------- Horizontal mode: one continuous bench of drawings ---------- */
 
   body.js-horizontal .h-scroll-shell {
     position: relative;
@@ -729,15 +762,61 @@
     width: max-content;
     height: 100%;
     align-items: stretch;
+    gap: var(--strip-gap);
+    padding-inline: var(--page-margin);
     will-change: transform;
   }
 
   body.js-horizontal .h-scroll-track > .panel {
-    flex: 0 0 100vw;
-    width: 100vw;
+    flex: 0 0 auto;
+    width: max-content;
     height: var(--panel-height);
     min-height: 0;
-    overflow: hidden;
+    overflow: visible;
+    border-bottom: 0;
+  }
+
+  body.js-horizontal .panel-inner {
+    max-width: none;
+    margin-inline: 0;
+    width: max-content;
+    padding-inline: 0;
+    padding-block: var(--space-3);
+    gap: var(--space-3);
+  }
+
+  body.js-horizontal .stage-layout {
+    height: 100%;
+    align-content: start;
+  }
+
+  body.js-horizontal .stage {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: var(--pair-gap);
+    width: max-content;
+    max-width: none;
+    /* Picture width from available HEIGHT; cap so one plate always fits the viewport */
+    --plate-img-w: max(
+      0px,
+      min(
+        calc(
+          (var(--panel-height) - 2 * var(--space-3) - 1.1 * var(--size-section) - var(--space-3)
+            - 2 * var(--plate-pad) - var(--caption-slot) - 2px) * 4 / 3
+        ),
+        calc(100vw - 2 * var(--page-margin) - 2 * var(--plate-pad) - 8px)
+      )
+    );
+  }
+
+  body.js-horizontal .plate img {
+    width: var(--plate-img-w);
+    max-width: none;
+  }
+
+  body.js-horizontal .plate-link {
+    width: fit-content;
   }
 
   /* Desktop: the hero is an overlay on the first stage of the pinned shell. It is handed off
@@ -749,9 +828,22 @@
     height: 100%;
     min-height: 0;
     overflow: hidden;
-    background: transparent;
+    /* Opaque at rest so the drawing strip cannot show through; the bridge fades this out
+       so the chassis sheet can rise under the rover. */
+    background: var(--navy);
     border-bottom: 0;
     pointer-events: none;
+  }
+
+  /* Hero sits outside the track (which carries --page-margin). The shared horizontal
+     panel-inner rule zeroes padding and shrinks to max-content; restore a full-width
+     padded column so the headline and logo stack align with the header margins. */
+  body.js-horizontal .hero-panel .panel-inner {
+    width: 100%;
+    max-width: none;
+    margin-inline: 0;
+    height: 100%;
+    padding-inline: var(--page-margin);
   }
 
   /* The rover drives in from beyond the right edge; never let that widen the page */
@@ -780,12 +872,37 @@
       height: auto;
       max-height: 64vh;
     }
+
+    body:not(.js-horizontal) .stage {
+      width: 100%;
+      max-width: 100%;
+      flex-wrap: wrap;
+    }
+
+    body:not(.js-horizontal) .plate {
+      flex: 1 1 280px;
+      max-width: 100%;
+    }
+
+    body:not(.js-horizontal) .plate img {
+      width: 100%;
+      max-width: min(100%, 720px);
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .site-nav a,
-    .plate-link {
+    .plate-link,
+    .lightbox-close,
+    .lightbox-ctl {
       transition: none;
+    }
+
+    .site-nav a:active,
+    .plate-link:active,
+    .lightbox-close:active,
+    .lightbox-ctl:active:not(:disabled) {
+      transform: none;
     }
   }
 
@@ -875,21 +992,32 @@
     .hero-stage {
       flex: 1 1 auto;
       height: auto;
-      align-content: center; /* headline + patch and rover form one group, centred in the screen */
+      align-content: center;
       grid-template-columns: minmax(0, 1fr) auto;
-      /* spacer rows (1fr) centre the group: headline + Edison logo, large rover, NASA and HERC side by side */
+      /* spacer rows centre the group: brand, patch, rover, partners */
       grid-template-rows: minmax(0, 1fr) auto auto auto auto minmax(0, 1fr);
       gap: 0 var(--space-2);
     }
 
-    .hero-headline {
+    .hero-brand {
       grid-column: 1;
       grid-row: 2;
       align-self: end;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-1);
+    }
+
+    .hero-headline {
       white-space: normal;
     }
 
-    /* the side column dissolves: patch beside the headline, partner logos under the rover */
+    .hero-edison {
+      width: clamp(64px, 20vw, 84px);
+      height: clamp(64px, 20vw, 84px);
+    }
+
+    /* the side column dissolves: patch beside the brand, partner logos under the rover */
     .hero-side {
       display: contents;
     }
@@ -902,14 +1030,6 @@
       position: relative;
       z-index: 2;
       width: clamp(96px, 32vw, 120px);
-    }
-
-    .hero-edison {
-      grid-column: 1;
-      grid-row: 3;
-      margin-top: var(--space-1);
-      width: clamp(64px, 20vw, 84px);
-      height: clamp(64px, 20vw, 84px);
     }
 
     .hero-rover-wrap {
@@ -928,6 +1048,15 @@
       align-items: center;
       gap: var(--space-3);
       margin-top: var(--space-3);
+    }
+
+    .stage {
+      width: 100%;
+      max-width: 100%;
+    }
+
+    .plate {
+      width: 100%;
     }
 
     .hero-partners img {
@@ -1004,8 +1133,10 @@
       <section class="panel hero-panel" id="hero" aria-labelledby="hero-heading">
         <div class="panel-inner">
           <div class="hero-stage">
-            <h1 id="hero-heading" class="hero-headline">Project Atlas</h1>
-            <img class="hero-edison" src="assets/brand/edison-academy-logo.png" alt="Edison Academy Magnet School" width="512" height="512" loading="eager">
+            <div class="hero-brand">
+              <h1 id="hero-heading" class="hero-headline">Project Atlas</h1>
+              <img class="hero-edison" src="assets/brand/edison-academy-logo.png" alt="Edison Academy Magnet School" width="512" height="512" loading="eager">
+            </div>
             <div class="hero-side">
               <div class="hero-patch-wrap">
                 <img class="hero-patch" src="assets/cad/emblem-patch-square.png" alt="Project Atlas mission patch" width="540" height="540" loading="eager">

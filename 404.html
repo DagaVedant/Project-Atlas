@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Page not found | Project Atlas</title>
+<meta name="theme-color" content="#0d1b3d">
+<link rel="canonical" href="https://projectatlas.world/">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #0d1b3d;
+    --flame-orange: #d08a4a;
+    --off-white: #f1efe8;
+    --ink-muted: #c9d4ee;
+    --page-margin: clamp(24px, 5vw, 72px);
+    --font-sans: "Montserrat", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    --font-brand: "Cinzel", "Times New Roman", Georgia, serif;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 48px var(--page-margin);
+    font-family: var(--font-sans);
+    color: var(--off-white);
+    background: var(--navy);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1 {
+    margin: 0 0 16px;
+    font-family: var(--font-brand);
+    font-size: clamp(36px, 8vw, 64px);
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: 0.02em;
+  }
+
+  p {
+    margin: 0 0 28px;
+    font-size: 17px;
+    line-height: 1.47;
+    color: var(--ink-muted);
+  }
+
+  a {
+    color: var(--off-white);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-decoration-color: var(--flame-orange);
+    text-underline-offset: 6px;
+    transition: color 200ms var(--ease), transform 180ms var(--ease);
+  }
+
+  a:active {
+    transform: scale(0.97);
+  }
+
+  a:focus-visible {
+    outline: 3px solid var(--flame-orange);
+    outline-offset: 4px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    a:hover {
+      color: #ffffff;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    a {
+      transition: none;
+    }
+
+    a:active {
+      transform: none;
+    }
+  }
+</style>
+</head>
+<body>
+  <h1>Project Atlas</h1>
+  <p>Page not found</p>
+  <p><a href="/">Back to the rover</a></p>
+</body>
+</html>
